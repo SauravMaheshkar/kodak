@@ -28,7 +28,7 @@ import argparse
 
 import modal
 
-from harness import Row, app, gpu_function, measure, report, torch_variants
+from harness import Row, app, gpu_function, measure, report, stack, torch_variants
 
 MODELS = {
     "qwen3-30b-a3b": dict(dim=2048, ffn=768, experts=128, top_k=8, expert="swiglu"),
@@ -38,7 +38,7 @@ STAGES = ("up", "mlp")
 
 
 @gpu_function
-def bench(models: list[str], stages: list[str], tokens: int) -> dict[str, list[Row]]:
+def bench(models: list[str], stages: list[str], tokens: int) -> tuple[str, dict[str, list[Row]]]:
     import torch
     from quack.gemm_interface import gemm, gemm_act
     from sonicmoe.enums import ActivationType
@@ -200,7 +200,7 @@ def bench(models: list[str], stages: list[str], tokens: int) -> dict[str, list[R
             results["mlp"].append(Row(name, 3 * 6 * R * shape.ffn * shape.dim, timings))
             del layouts, i, impls, references, oracle, oracles, sonic
 
-    return results
+    return stack(), results
 
 
 if __name__ == "__main__":
@@ -210,7 +210,8 @@ if __name__ == "__main__":
     parser.add_argument("--tokens", type=int, default=8192)
     args = parser.parse_args()
     with modal.enable_output(), app.run():
-        results = bench.remote(args.models, args.stages, args.tokens)
+        env, results = bench.remote(args.models, args.stages, args.tokens)
+    print(env)
     titles = {"up": "MoE up-projection, forward", "mlp": "MoE expert MLP, forward + backward"}
     for stage, rows in results.items():
         report(titles[stage], rows)

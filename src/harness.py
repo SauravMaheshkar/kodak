@@ -15,7 +15,7 @@ from pathlib import Path
 
 import modal
 
-CODA_REF = "v0.3.1"
+CODA_REF = "dbfbbfb1fe88856abce82eff9df53e4721a9bd8d"  # v0.3.1, which pins quack to HanGuo97/quack@341803c (v0.6.5+fork.1)
 SONICMOE_REF = "371fcce5752b750b53e856a3f9ac9ed6d61eeaea"
 RUNS = 30
 TORCH_MODES = {"eager": None, "default": "default", "maa": "max-autotune-no-cudagraphs"}
@@ -59,6 +59,24 @@ class Row:
     flops: int
     timings: dict[str, Timing]
     note: str = ""
+
+
+def stack() -> str:
+    """The GPU and the exact package versions a run used, for its report."""
+    import subprocess
+    from importlib.metadata import version
+
+    import torch
+
+    driver = subprocess.run(
+        ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    packages = ("torch", "triton", "nvidia-cutlass-dsl", "quack-kernels", "coda-kernels", "sonic-moe")
+    return (
+        f"{torch.cuda.get_device_name()}, driver {driver}, CUDA {torch.version.cuda}\n"
+        + ", ".join(f"{p} {version(p)}" for p in packages)
+        + f"\ncoda-kernels @ {CODA_REF[:7]}, sonic-moe @ {SONICMOE_REF[:7]}"
+    )
 
 
 def torch_variants(fn: Callable, label: str) -> dict[str, Callable]:

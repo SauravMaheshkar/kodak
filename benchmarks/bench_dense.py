@@ -14,11 +14,11 @@ import argparse
 
 import modal
 
-from harness import Row, app, gpu_function, measure, report, torch_variants
+from harness import Row, app, gpu_function, measure, report, stack, torch_variants
 
 
 @gpu_function
-def bench(sizes: list[int]) -> list[Row]:
+def bench(sizes: list[int]) -> tuple[str, list[Row]]:
     import torch
     from coda.core.gemm.functional import gemm_swiglu
 
@@ -45,12 +45,13 @@ def bench(sizes: list[int]) -> list[Row]:
         }
         rows.append(Row(label=f"M=N=K={d}", flops=2 * d**3, timings=measure(impls, references)))
         del oracle, oracle_split, references
-    return rows
+    return stack(), rows
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sizes", type=int, nargs="+", default=[4096, 8192], help="square M=N=K sizes")
     with modal.enable_output(), app.run():
-        rows = bench.remote(parser.parse_args().sizes)
+        env, rows = bench.remote(parser.parse_args().sizes)
+    print(env)
     report("GEMM + SwiGLU", rows)
