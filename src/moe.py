@@ -3,9 +3,11 @@
 Rows are (token, expert) pairs sorted by expert;
 rows cu_seqlens_m[e] : cu_seqlens_m[e + 1] use expert e.
 
-Tokens are gathered into row order in torch, so the GEMMs keep TMA loads:
+Tokens are gathered into row order in torch, so the GEMMs keep TMA loads.
 quack can gather inside the kernel, but on SM90 a gathered A loads through
-cp.async, and at these shapes that mainloop lost or tied.
+cp.async: that wins at Qwen3-30B-A3B's narrow N (6-9%) and loses 12-19% at
+gpt-oss-120b's wide N (bench_moe.py's gather rows), so the gather is a
+per-shape choice that kodak does not make yet.
 """
 
 from enum import StrEnum

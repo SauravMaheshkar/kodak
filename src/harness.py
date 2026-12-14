@@ -16,6 +16,7 @@ from pathlib import Path
 import modal
 
 CODA_REF = "v0.3.1"
+SONICMOE_REF = "371fcce5752b750b53e856a3f9ac9ed6d61eeaea"
 RUNS = 30
 TORCH_MODES = {"eager": None, "default": "default", "maa": "max-autotune-no-cudagraphs"}
 GPU = "H100!" # "!" pins the SKU; plain "H100" may be silently upgraded to an H200
@@ -32,6 +33,7 @@ image = (
         "nvidia-cutlass-dsl==4.9.0",
         "pytest",
     )
+    .uv_pip_install(f"sonic-moe @ git+https://github.com/Dao-AILab/sonic-moe.git@{SONICMOE_REF}", extra_options="--no-deps")
     .env({
         "QUACK_CACHE_DIR": f"{KERNEL_CACHE}/quack",
         # expandable segments are imp for the fp64 oracles next to gpt-oss's weights
